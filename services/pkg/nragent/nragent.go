@@ -5,19 +5,23 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/newrelic/go-agent/v3/newrelic"
 )
 
+// Swarm mounts the ingest license key here. Compose lab keeps using the env var.
+var licenseSecretPath = "/run/secrets/newrelic_license_key"
+
 // New creates a New Relic application for one microservice.
-// License key: NEW_RELIC_LICENSE_KEY.
+// License key: Docker secret newrelic_license_key, then NEW_RELIC_LICENSE_KEY.
 // Apdex T for Go apps is configured in New Relic UI (Settings → Application);
 // apdexT is kept for lab documentation (default 500ms) and logged at startup.
 func New(serviceName string, apdexT time.Duration) (*newrelic.Application, error) {
-	key := os.Getenv("NEW_RELIC_LICENSE_KEY")
+	key := licenseKey()
 	if key == "" {
-		log.Printf("nragent: NEW_RELIC_LICENSE_KEY kosong — agent disabled untuk %s", serviceName)
+		log.Printf("nragent: license key kosong (secret %s atau env NEW_RELIC_LICENSE_KEY) — %s tidak bisa start", licenseSecretPath, serviceName)
 	}
 	if apdexT <= 0 {
 		apdexT = 500 * time.Millisecond
@@ -60,6 +64,20 @@ func New(serviceName string, apdexT time.Duration) (*newrelic.Application, error
 	}()
 
 	return app, nil
+}
+
+func licenseKey() string {
+	b, err := os.ReadFile(licenseSecretPath)
+	if err == nil {
+		if key := strings.TrimSpace(string(b)); key != "" {
+			log.Printf("nragent: license key dibaca dari secret %s", licenseSecretPath)
+			return key
+		}
+		log.Printf("nragent: secret %s kosong, lanjut ke env NEW_RELIC_LICENSE_KEY", licenseSecretPath)
+	} else if !os.IsNotExist(err) {
+		log.Printf("nragent: gagal membaca secret %s: %v", licenseSecretPath, err)
+	}
+	return strings.TrimSpace(os.Getenv("NEW_RELIC_LICENSE_KEY"))
 }
 
 func envBool(key string, def bool) bool {

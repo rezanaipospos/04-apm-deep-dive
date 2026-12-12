@@ -91,7 +91,7 @@ if err != nil {
 ## Checklist porting ke service Anda
 
 1. `go get github.com/newrelic/go-agent/v3/newrelic`
-2. Env `NEW_RELIC_LICENSE_KEY`
+2. Env `NEW_RELIC_LICENSE_KEY` di lab Compose. Di Docker Swarm, agent membaca `/run/secrets/newrelic_license_key` lebih dulu.
 3. Satu `Application` per microservice (nama unik)
 4. Middleware di semua route bisnis
 5. `StartSegment` pada langkah mahal/kritis
